@@ -1,221 +1,217 @@
 -- =====================================================
--- POS System - Complete Database Setup
+-- POS System - Complete Database Setup (Supabase 2025+)
 -- =====================================================
--- This file contains all SQL commands needed to set up
--- the POS System database in Supabase.
--- 
+-- Run this ONLY inside Supabase Dashboard → SQL Editor.
+-- Do NOT run it via psql / connection string unless you
+-- have the correct database password.
+--
 -- Instructions:
--- 1. Open your Supabase project
--- 2. Go to SQL Editor
--- 3. Copy and paste this entire file
--- 4. Click "Run" to execute
+-- 1. Open https://supabase.com/dashboard → your project
+-- 2. Wait until project status is ACTIVE / healthy
+--    (new projects can take 1–2 minutes)
+-- 3. Go to SQL Editor → New query
+-- 4. Paste this ENTIRE file
+-- 5. Click Run
+--
+-- If you see:
+--   FATAL: 28P01 password authentication failed for user "postgres"
+-- That is a PROJECT CONNECTION issue, not an SQL syntax issue.
+-- Fix:
+--   A) Wait 1–2 min if the project was just created, refresh, retry
+--   B) Project Settings → Database → Reset database password
+--      then refresh the dashboard and run this script again
+--   C) Or use SQL Editor in the same browser session after
+--      opening Database → Tables once (forces reconnect)
 -- =====================================================
 
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- Enable pgcrypto extension for password hashing
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- Extensions (install into the "extensions" schema — current Supabase default)
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- =====================================================
 -- CREATE TABLES
+-- Uses gen_random_uuid() (built into modern Postgres / Supabase)
 -- =====================================================
 
 -- Items Table
-CREATE TABLE IF NOT EXISTS items (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS public.items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   category TEXT DEFAULT '',
   purchase_price DECIMAL(10, 2) NOT NULL DEFAULT 0,
   sale_price DECIMAL(10, 2) NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Stock Purchases Table
-CREATE TABLE IF NOT EXISTS stock_purchases (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS public.stock_purchases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_number TEXT UNIQUE NOT NULL,
   supplier_name TEXT NOT NULL,
   date DATE NOT NULL,
   narration TEXT,
   items JSONB NOT NULL,
   total_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Stock Returns Table
-CREATE TABLE IF NOT EXISTS stock_returns (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS public.stock_returns (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   return_number TEXT UNIQUE NOT NULL,
   supplier_name TEXT NOT NULL,
   date DATE NOT NULL,
   narration TEXT,
   items JSONB NOT NULL,
   total_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Sales Table
-CREATE TABLE IF NOT EXISTS sales (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS public.sales (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_number TEXT UNIQUE NOT NULL,
   customer_name TEXT NOT NULL,
   date DATE NOT NULL,
   narration TEXT,
   items JSONB NOT NULL,
   total_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Sale Returns Table
-CREATE TABLE IF NOT EXISTS sale_returns (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS public.sale_returns (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   return_number TEXT UNIQUE NOT NULL,
   customer_name TEXT NOT NULL,
   date DATE NOT NULL,
   narration TEXT,
   items JSONB NOT NULL,
   total_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Users Table
-CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+-- Users Table (app uses custom auth via anon key — not Supabase Auth)
+CREATE TABLE IF NOT EXISTS public.users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   username TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,
   full_name TEXT NOT NULL,
-  permissions JSONB NOT NULL DEFAULT '{}',
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  permissions JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- =====================================================
--- CREATE INDEXES (For Better Performance)
+-- INDEXES
 -- =====================================================
 
-CREATE INDEX IF NOT EXISTS idx_items_code ON items(code);
-CREATE INDEX IF NOT EXISTS idx_stock_purchases_invoice ON stock_purchases(invoice_number);
-CREATE INDEX IF NOT EXISTS idx_stock_returns_return_number ON stock_returns(return_number);
-CREATE INDEX IF NOT EXISTS idx_sales_invoice ON sales(invoice_number);
-CREATE INDEX IF NOT EXISTS idx_sale_returns_return_number ON sale_returns(return_number);
-CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE INDEX IF NOT EXISTS idx_items_code ON public.items(code);
+CREATE INDEX IF NOT EXISTS idx_stock_purchases_invoice ON public.stock_purchases(invoice_number);
+CREATE INDEX IF NOT EXISTS idx_stock_returns_return_number ON public.stock_returns(return_number);
+CREATE INDEX IF NOT EXISTS idx_sales_invoice ON public.sales(invoice_number);
+CREATE INDEX IF NOT EXISTS idx_sale_returns_return_number ON public.sale_returns(return_number);
+CREATE INDEX IF NOT EXISTS idx_users_username ON public.users(username);
 
 -- =====================================================
--- ENSURE CATEGORY COLUMN EXISTS (For Existing Tables)
+-- ENSURE CATEGORY COLUMN (existing DBs)
 -- =====================================================
 
-ALTER TABLE items 
-ADD COLUMN IF NOT EXISTS category TEXT DEFAULT '';
+ALTER TABLE public.items
+  ADD COLUMN IF NOT EXISTS category TEXT DEFAULT '';
 
-UPDATE items 
-SET category = '' 
+UPDATE public.items
+SET category = ''
 WHERE category IS NULL;
 
 -- =====================================================
--- ENABLE ROW LEVEL SECURITY (RLS)
+-- GRANTS (required on newer Supabase projects)
+-- App talks to PostgREST with the anon / publishable key
 -- =====================================================
--- Enable RLS on all tables for security
--- Policies are created below to allow application access
 
-ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE stock_purchases ENABLE ROW LEVEL SECURITY;
-ALTER TABLE stock_returns ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sale_returns ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
--- =====================================================
--- CREATE RLS POLICIES
--- =====================================================
--- Policies to allow full access (SELECT, INSERT, UPDATE, DELETE)
--- for all tables using the anon key
--- Note: These policies allow public access since the app uses
--- custom authentication with the anon key
-
-DO $$
-BEGIN
-  -- Users Table Policy
-  BEGIN
-    CREATE POLICY allow_all_users ON users
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_users already exists, skipping...';
-  END;
-
-  -- Items Table Policy
-  BEGIN
-    CREATE POLICY allow_all_items ON items
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_items already exists, skipping...';
-  END;
-
-  -- Stock Purchases Table Policy
-  BEGIN
-    CREATE POLICY allow_all_stock_purchases ON stock_purchases
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_stock_purchases already exists, skipping...';
-  END;
-
-  -- Stock Returns Table Policy
-  BEGIN
-    CREATE POLICY allow_all_stock_returns ON stock_returns
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_stock_returns already exists, skipping...';
-  END;
-
-  -- Sales Table Policy
-  BEGIN
-    CREATE POLICY allow_all_sales ON sales
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_sales already exists, skipping...';
-  END;
-
-  -- Sale Returns Table Policy
-  BEGIN
-    CREATE POLICY allow_all_sale_returns ON sale_returns
-      FOR ALL
-      USING (true)
-      WITH CHECK (true);
-  EXCEPTION WHEN duplicate_object THEN
-    RAISE NOTICE 'Policy allow_all_sale_returns already exists, skipping...';
-  END;
-END $$;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.items,
+  public.stock_purchases,
+  public.stock_returns,
+  public.sales,
+  public.sale_returns,
+  public.users
+TO anon, authenticated, service_role;
 
 -- =====================================================
--- CREATE DEFAULT ADMIN USER
+-- ROW LEVEL SECURITY
 -- =====================================================
--- Default credentials:
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_purchases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sales ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sale_returns ENABLE ROW LEVEL SECURITY;
+
+-- Drop old permissive policies if re-running this script
+DROP POLICY IF EXISTS allow_all_users ON public.users;
+DROP POLICY IF EXISTS allow_all_items ON public.items;
+DROP POLICY IF EXISTS allow_all_stock_purchases ON public.stock_purchases;
+DROP POLICY IF EXISTS allow_all_stock_returns ON public.stock_returns;
+DROP POLICY IF EXISTS allow_all_sales ON public.sales;
+DROP POLICY IF EXISTS allow_all_sale_returns ON public.sale_returns;
+
+-- Policies: allow anon + authenticated (custom app login uses anon key)
+CREATE POLICY allow_all_users ON public.users
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_items ON public.items
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_stock_purchases ON public.stock_purchases
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_stock_returns ON public.stock_returns
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_sales ON public.sales
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_sale_returns ON public.sale_returns
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+-- =====================================================
+-- DEFAULT ADMIN USER
 -- Username: admin
--- Password: admin123
--- 
--- IMPORTANT: Change the password after first login!
+-- Password: admin123  ← change after first login
+-- =====================================================
 
-INSERT INTO users (username, password, full_name, permissions, created_at, updated_at)
+INSERT INTO public.users (username, password, full_name, permissions, created_at, updated_at)
 VALUES (
-  'admin',                    -- Username
-  'admin123',                 -- Password (CHANGE THIS!)
-  'Administrator',            -- Full Name
+  'admin',
+  'admin123',
+  'Administrator',
   '{
     "items": true,
     "stockPurchase": true,
@@ -224,87 +220,80 @@ VALUES (
     "saleReturn": true,
     "closingStock": true,
     "users": true
-  }'::jsonb,                  -- All permissions enabled
+  }'::jsonb,
   NOW(),
   NOW()
 )
-ON CONFLICT (username) DO NOTHING;  -- Prevents error if admin already exists
+ON CONFLICT (username) DO NOTHING;
 
 -- =====================================================
--- HASH EXISTING USER PASSWORDS
+-- HASH PLAIN-TEXT PASSWORDS (bcrypt via pgcrypto)
 -- =====================================================
--- This will hash all plain text passwords in the users table
--- using bcrypt. Already hashed passwords will be skipped.
 
 DO $$
 DECLARE
-    user_record RECORD;
-    hashed_pwd TEXT;
+  user_record RECORD;
+  hashed_pwd TEXT;
 BEGIN
-    -- Loop through all users with plain text passwords
-    FOR user_record IN 
-        SELECT id, username, password 
-        FROM users 
-        WHERE password NOT LIKE '$2a$%' 
-          AND password NOT LIKE '$2b$%'
-    LOOP
-        -- Hash the password using bcrypt (cost factor 10)
-        hashed_pwd := crypt(user_record.password, gen_salt('bf', 10));
-        
-        -- Update the user with hashed password
-        UPDATE users 
-        SET password = hashed_pwd,
-            updated_at = NOW()
-        WHERE id = user_record.id;
-        
-        RAISE NOTICE 'Hashed password for user: %', user_record.username;
-    END LOOP;
-    
-    RAISE NOTICE 'Password hashing completed!';
+  FOR user_record IN
+    SELECT id, username, password
+    FROM public.users
+    WHERE password NOT LIKE '$2a$%'
+      AND password NOT LIKE '$2b$%'
+  LOOP
+    hashed_pwd := extensions.crypt(user_record.password, extensions.gen_salt('bf', 10));
+
+    UPDATE public.users
+    SET password = hashed_pwd,
+        updated_at = NOW()
+    WHERE id = user_record.id;
+
+    RAISE NOTICE 'Hashed password for user: %', user_record.username;
+  END LOOP;
+
+  RAISE NOTICE 'Password hashing completed!';
 END $$;
 
 -- =====================================================
--- VERIFICATION QUERIES
+-- VERIFICATION
 -- =====================================================
 
--- Check all tables were created
-SELECT 
-  tablename, 
-  rowsecurity as rls_enabled
-FROM pg_tables 
-WHERE schemaname = 'public' 
-  AND tablename IN ('users', 'items', 'stock_purchases', 'stock_returns', 'sales', 'sale_returns')
+SELECT
+  tablename,
+  rowsecurity AS rls_enabled
+FROM pg_tables
+WHERE schemaname = 'public'
+  AND tablename IN (
+    'users', 'items', 'stock_purchases',
+    'stock_returns', 'sales', 'sale_returns'
+  )
 ORDER BY tablename;
 
--- Check admin user was created
-SELECT id, username, full_name, permissions, created_at 
-FROM users 
+SELECT id, username, full_name, permissions, created_at
+FROM public.users
 WHERE username = 'admin';
 
--- Verify all passwords are hashed
-SELECT 
-    id,
-    username,
-    full_name,
-    CASE 
-        WHEN password LIKE '$2a$%' OR password LIKE '$2b$%' THEN 'Hashed ✓'
-        ELSE 'Plain Text ✗'
-    END as password_status,
-    updated_at
-FROM users
+SELECT
+  id,
+  username,
+  full_name,
+  CASE
+    WHEN password LIKE '$2a$%' OR password LIKE '$2b$%' THEN 'Hashed OK'
+    ELSE 'Plain Text - re-run hash block'
+  END AS password_status,
+  updated_at
+FROM public.users
 ORDER BY updated_at DESC;
 
 -- =====================================================
--- SETUP COMPLETE!
+-- SETUP COMPLETE
 -- =====================================================
--- Next Steps:
--- 1. Update .env.local file with your Supabase credentials:
---    VITE_SUPABASE_URL=your_supabase_url
---    VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
--- 
--- 2. Run: npm install
--- 3. Run: npm run dev
--- 4. Login with: admin / admin123
--- 5. Change admin password immediately!
+-- Next steps:
+-- 1. Project Settings → API
+--    Copy Project URL + anon / publishable key
+-- 2. Create .env.local in the app root:
+--      VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+--      VITE_SUPABASE_ANON_KEY=your_anon_or_publishable_key
+-- 3. npm install && npm run dev
+-- 4. Login: admin / admin123  → change password immediately
 -- =====================================================
-
