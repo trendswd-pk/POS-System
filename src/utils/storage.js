@@ -26,6 +26,157 @@ const isSupabaseConfigured = () => {
 }
 
 // ==================== ITEMS ====================
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const isUuid = (value) => typeof value === 'string' && UUID_RE.test(value)
+
+const mapItemRow = (item) => ({
+  id: item.id,
+  code: item.code,
+  name: item.name,
+  category: item.category || '',
+  purchasePrice: parseFloat(item.purchase_price) || 0,
+  salePrice: parseFloat(item.sale_price) || 0,
+  createdAt: item.created_at,
+  updatedAt: item.updated_at,
+})
+
+const toItemRow = (item, { includeId = true } = {}) => {
+  const row = {
+    code: item.code,
+    name: item.name,
+    category: item.category || '',
+    purchase_price: parseFloat(item.purchasePrice) || 0,
+    sale_price: parseFloat(item.salePrice) || 0,
+    updated_at: new Date().toISOString(),
+  }
+  if (includeId && isUuid(item.id)) {
+    row.id = item.id
+  }
+  return row
+}
+
+const DOCUMENT_ITEM_TABLES = [
+  'sales',
+  'sale_returns',
+  'stock_purchases',
+  'stock_returns',
+]
+
+const syncLineItemsWithCatalog = (lines, itemsById, itemsByCode) => {
+  let changed = false
+  const nextLines = (lines || []).map((line) => {
+    let catalog = line.itemId ? itemsById[line.itemId] : null
+    if (!catalog && line.itemCode) {
+      catalog = itemsByCode[String(line.itemCode).toLowerCase()]
+    }
+    if (!catalog) return line
+
+    const next = {
+      ...line,
+      itemId: catalog.id,
+      itemName: catalog.name,
+      itemCode: catalog.code,
+    }
+    if (
+      next.itemId !== line.itemId ||
+      next.itemName !== line.itemName ||
+      next.itemCode !== line.itemCode
+    ) {
+      changed = true
+    }
+    return next
+  })
+  return { changed, nextLines }
+}
+
+let itemLinkRepairPromise = null
+
+/** Re-link sales/purchases/returns lines to current item IDs (by id or code) and refresh names. */
+export const repairItemDocumentLinks = async ({ force = false } = {}) => {
+  if (!isSupabaseConfigured()) return { updated: 0 }
+  if (!force && itemLinkRepairPromise) return itemLinkRepairPromise
+
+  itemLinkRepairPromise = (async () => {
+    const items = await getItems()
+    const itemsById = {}
+    const itemsByCode = {}
+    items.forEach((item) => {
+      itemsById[item.id] = item
+      if (item.code) itemsByCode[String(item.code).toLowerCase()] = item
+    })
+
+    let updated = 0
+    for (const table of DOCUMENT_ITEM_TABLES) {
+      const { data, error } = await supabase.from(table).select('id, items')
+      if (error) {
+        console.error(`Error loading ${table} for item link repair:`, error)
+        continue
+      }
+
+      for (const row of data || []) {
+        const { changed, nextLines } = syncLineItemsWithCatalog(row.items, itemsById, itemsByCode)
+        if (!changed) continue
+
+        const { error: updateError } = await supabase
+          .from(table)
+          .update({ items: nextLines, updated_at: new Date().toISOString() })
+          .eq('id', row.id)
+
+        if (updateError) {
+          console.error(`Error repairing ${table} row ${row.id}:`, updateError)
+        } else {
+          updated += 1
+        }
+      }
+    }
+
+    if (updated > 0) {
+      console.log(`Repaired item links on ${updated} document(s)`)
+    }
+    return { updated }
+  })()
+
+  try {
+    return await itemLinkRepairPromise
+  } catch (error) {
+    itemLinkRepairPromise = null
+    throw error
+  }
+}
+
+/** Keep denormalized itemName/itemCode in bills in sync after an item edit. */
+export const syncItemDetailsInDocuments = async (itemId, name, code) => {
+  if (!isSupabaseConfigured() || !isUuid(itemId)) return
+
+  for (const table of DOCUMENT_ITEM_TABLES) {
+    const { data, error } = await supabase.from(table).select('id, items')
+    if (error) {
+      console.error(`Error loading ${table} for item sync:`, error)
+      continue
+    }
+
+    for (const row of data || []) {
+      let changed = false
+      const nextLines = (row.items || []).map((line) => {
+        if (line.itemId !== itemId) return line
+        if (line.itemName === name && line.itemCode === code) return line
+        changed = true
+        return { ...line, itemName: name, itemCode: code }
+      })
+      if (!changed) continue
+
+      const { error: updateError } = await supabase
+        .from(table)
+        .update({ items: nextLines, updated_at: new Date().toISOString() })
+        .eq('id', row.id)
+
+      if (updateError) {
+        console.error(`Error syncing item details on ${table}:`, updateError)
+      }
+    }
+  }
+}
+
 export const getItems = async () => {
   if (!isSupabaseConfigured()) {
     console.error('Supabase not configured. Please configure Supabase to use the application.')
@@ -43,20 +194,48 @@ export const getItems = async () => {
       return []
     }
     
-    // Convert to local format
-    return data.map(item => ({
-      id: item.id,
-      code: item.code,
-      name: item.name,
-      category: item.category || '',
-      purchasePrice: parseFloat(item.purchase_price) || 0,
-      salePrice: parseFloat(item.sale_price) || 0,
-      createdAt: item.created_at,
-      updatedAt: item.updated_at
-    }))
+    return (data || []).map(mapItemRow)
   } catch (error) {
     console.error('Error in getItems:', error)
     return []
+  }
+}
+
+/** Create or update a single item while preserving its UUID (keeps sales/stock links). */
+export const upsertItem = async (item) => {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase not configured. Please configure Supabase to use the application.')
+  }
+
+  const isUpdate = isUuid(item.id)
+  const row = toItemRow(item, { includeId: isUpdate })
+
+  const query = isUpdate
+    ? supabase.from('items').upsert(row, { onConflict: 'id' }).select().single()
+    : supabase.from('items').insert(row).select().single()
+
+  const { data, error } = await query
+  if (error) {
+    console.error('Error upserting item:', error)
+    throw error
+  }
+
+  const saved = mapItemRow(data)
+  if (isUpdate) {
+    await syncItemDetailsInDocuments(saved.id, saved.name, saved.code)
+  }
+  return saved
+}
+
+export const deleteItem = async (id) => {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase not configured. Please configure Supabase to use the application.')
+  }
+
+  const { error } = await supabase.from('items').delete().eq('id', id)
+  if (error) {
+    console.error('Error deleting item:', error)
+    throw error
   }
 }
 
@@ -68,47 +247,66 @@ export const saveItems = async (items) => {
   
   try {
     console.log('Saving items to Supabase...', items.length, 'items')
-    
-    // Delete all existing items and insert new ones
-    const { error: deleteError } = await supabase
+
+    const { data: existingRows, error: existingError } = await supabase
       .from('items')
-      .delete()
-      .neq('id', '00000000-0000-0000-0000-000000000000') // Delete all
-    
-    if (deleteError) {
-      console.error('Error deleting items from Supabase:', deleteError)
-      throw deleteError
+      .select('id')
+
+    if (existingError) {
+      console.error('Error fetching existing items:', existingError)
+      throw existingError
     }
-    
-    console.log('Deleted existing items from Supabase')
-    
-    // Convert to Supabase format and insert
-    const itemsToInsert = items.map(item => ({
-      code: item.code,
-      name: item.name,
-      category: item.category || '', // Category field
-      purchase_price: parseFloat(item.purchasePrice) || 0,
-      sale_price: parseFloat(item.salePrice) || 0
-    }))
-    
-    console.log('Items to insert:', itemsToInsert)
-    
-    if (itemsToInsert.length > 0) {
-      const { data, error: insertError } = await supabase
+
+    const existingIds = new Set((existingRows || []).map((row) => row.id))
+    const keepIds = new Set()
+    const toUpsert = []
+    const toInsert = []
+
+    items.forEach((item) => {
+      if (isUuid(item.id)) {
+        keepIds.add(item.id)
+        toUpsert.push(toItemRow(item, { includeId: true }))
+      } else {
+        toInsert.push(toItemRow(item, { includeId: false }))
+      }
+    })
+
+    const toDelete = [...existingIds].filter((id) => !keepIds.has(id))
+    if (toDelete.length > 0) {
+      const { error: deleteError } = await supabase
         .from('items')
-        .insert(itemsToInsert)
-        .select()
-      
+        .delete()
+        .in('id', toDelete)
+
+      if (deleteError) {
+        console.error('Error deleting removed items:', deleteError)
+        throw deleteError
+      }
+    }
+
+    if (toUpsert.length > 0) {
+      const { error: upsertError } = await supabase
+        .from('items')
+        .upsert(toUpsert, { onConflict: 'id' })
+
+      if (upsertError) {
+        console.error('Error upserting items:', upsertError)
+        throw upsertError
+      }
+    }
+
+    if (toInsert.length > 0) {
+      const { error: insertError } = await supabase
+        .from('items')
+        .insert(toInsert)
+
       if (insertError) {
-        console.error('Error inserting items to Supabase:', insertError)
-        console.error('Error details:', JSON.stringify(insertError, null, 2))
+        console.error('Error inserting items:', insertError)
         throw insertError
       }
-      
-      console.log('✅ Items saved to Supabase successfully!', data.length, 'items inserted')
-    } else {
-      console.log('No items to insert')
     }
+
+    console.log('✅ Items saved to Supabase successfully (IDs preserved)')
   } catch (error) {
     console.error('Error in saveItems:', error)
     throw error
@@ -656,6 +854,110 @@ export const defaultPermissions = {
   saleReturn: false,
   closingStock: false,
   users: false,
+}
+
+// ==================== CATEGORIES ====================
+export const getCategories = async () => {
+  if (!isSupabaseConfigured()) {
+    console.error('Supabase not configured. Please configure Supabase to use the application.')
+    return []
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('*')
+      .order('name', { ascending: true })
+
+    if (error) {
+      console.error('Error fetching categories:', error)
+      return []
+    }
+
+    return (data || []).map(cat => ({
+      id: cat.id,
+      name: cat.name,
+      description: cat.description || '',
+      createdAt: cat.created_at,
+      updatedAt: cat.updated_at,
+    }))
+  } catch (error) {
+    console.error('Error in getCategories:', error)
+    return []
+  }
+}
+
+export const saveCategory = async (category) => {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase not configured. Please configure Supabase to use the application.')
+  }
+
+  const payload = {
+    name: category.name.trim(),
+    description: (category.description || '').trim(),
+    updated_at: new Date().toISOString(),
+  }
+
+  if (!payload.name) {
+    throw new Error('Category name is required')
+  }
+
+  try {
+    if (category.id && !String(category.id).startsWith('temp-')) {
+      const { data, error } = await supabase
+        .from('categories')
+        .update(payload)
+        .eq('id', category.id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return {
+        id: data.id,
+        name: data.name,
+        description: data.description || '',
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+      }
+    }
+
+    const { data, error } = await supabase
+      .from('categories')
+      .insert(payload)
+      .select()
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      name: data.name,
+      description: data.description || '',
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    }
+  } catch (error) {
+    console.error('Error in saveCategory:', error)
+    throw error
+  }
+}
+
+export const deleteCategory = async (id) => {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase not configured. Please configure Supabase to use the application.')
+  }
+
+  try {
+    const { error } = await supabase
+      .from('categories')
+      .delete()
+      .eq('id', id)
+
+    if (error) throw error
+    return true
+  } catch (error) {
+    console.error('Error in deleteCategory:', error)
+    throw error
+  }
 }
 
 // ==================== APP SETTINGS (brand etc.) ====================

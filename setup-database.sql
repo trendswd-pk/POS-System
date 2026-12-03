@@ -121,6 +121,15 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Categories
+CREATE TABLE IF NOT EXISTS public.categories (
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+  name TEXT UNIQUE NOT NULL,
+  description TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- =====================================================
 -- INDEXES
 -- =====================================================
@@ -131,6 +140,7 @@ CREATE INDEX IF NOT EXISTS idx_stock_returns_return_number ON public.stock_retur
 CREATE INDEX IF NOT EXISTS idx_sales_invoice ON public.sales(invoice_number);
 CREATE INDEX IF NOT EXISTS idx_sale_returns_return_number ON public.sale_returns(return_number);
 CREATE INDEX IF NOT EXISTS idx_users_username ON public.users(username);
+CREATE INDEX IF NOT EXISTS idx_categories_name ON public.categories(name);
 
 -- =====================================================
 -- ENSURE CATEGORY COLUMN (existing DBs)
@@ -157,7 +167,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.sales,
   public.sale_returns,
   public.users,
-  public.app_settings
+  public.app_settings,
+  public.categories
 TO anon, authenticated, service_role;
 
 -- =====================================================
@@ -171,6 +182,7 @@ ALTER TABLE public.stock_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sales ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sale_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 
 -- Drop old permissive policies if re-running this script
 DROP POLICY IF EXISTS allow_all_users ON public.users;
@@ -180,6 +192,7 @@ DROP POLICY IF EXISTS allow_all_stock_returns ON public.stock_returns;
 DROP POLICY IF EXISTS allow_all_sales ON public.sales;
 DROP POLICY IF EXISTS allow_all_sale_returns ON public.sale_returns;
 DROP POLICY IF EXISTS allow_all_app_settings ON public.app_settings;
+DROP POLICY IF EXISTS allow_all_categories ON public.categories;
 
 -- Policies: allow anon + authenticated (custom app login uses anon key)
 CREATE POLICY allow_all_users ON public.users
@@ -219,6 +232,12 @@ CREATE POLICY allow_all_sale_returns ON public.sale_returns
   WITH CHECK (true);
 
 CREATE POLICY allow_all_app_settings ON public.app_settings
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY allow_all_categories ON public.categories
   FOR ALL
   TO anon, authenticated
   USING (true)

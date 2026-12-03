@@ -7,6 +7,11 @@ function ClosingStock() {
   const [stockData, setStockData] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [stockFilter, setStockFilter] = useState(null) // null = all, 'inStock' = in stock only, 'outOfStock' = out of stock only, 'negativeStock' = negative stock only
+  const [expandedId, setExpandedId] = useState(null)
+
+  const toggleCard = (id) => {
+    setExpandedId((current) => (current === id ? null : id))
+  }
 
   useEffect(() => {
     loadStockData()
@@ -77,7 +82,7 @@ function ClosingStock() {
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1 className="page-title">Closing Stock</h1>
+        <h1 className="page-title"><span className="title-full">Closing Stock</span><span className="title-short">Stock</span></h1>
         <div className="search-field">
           <input
             type="text"
@@ -228,7 +233,7 @@ function ClosingStock() {
         </div>
       ) : (
         <div className="table-container">
-          <table className="table">
+          <table className="table table-cards accordion-cards stock-cards">
             <thead>
               <tr>
                 <th>Item Code</th>
@@ -254,19 +259,35 @@ function ClosingStock() {
                   : item.currentStock < 10 
                   ? '#f59e0b' 
                   : '#10b981'
+                const isExpanded = expandedId === item.id
                 
                 return (
-                  <tr key={item.id}>
-                    <td>{item.code}</td>
-                    <td>{item.name}</td>
-                    <td>{item.category}</td>
-                    <td style={{ fontWeight: 'bold', color: statusColor }}>
+                  <tr
+                    key={item.id}
+                    className={`card-row${isExpanded ? ' is-expanded' : ''}`}
+                    onClick={() => toggleCard(item.id)}
+                  >
+                    <td className="td-main" data-label="Item">
+                      <div className="card-title-text">
+                        <span className="card-title">
+                          {item.name}
+                          <span className={`card-expand-chevron${isExpanded ? ' open' : ''}`} aria-hidden="true">▾</span>
+                        </span>
+                        <span className="card-sub">
+                          {item.code}{item.category ? ` · ${item.category}` : ''}
+                          <span className="card-stock-hint" style={{ color: statusColor }}>
+                            {' · '}{item.currentStock} pcs
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="td-detail" data-label="Stock" style={{ fontWeight: 'bold', color: statusColor }}>
                       {item.currentStock}
                     </td>
-                    <td>PKR {item.purchasePrice.toFixed(2)}</td>
-                    <td>PKR {item.salePrice.toFixed(2)}</td>
-                    <td>PKR {stockValue.toFixed(2)}</td>
-                    <td>
+                    <td className="td-detail" data-label="Purchase">PKR {item.purchasePrice.toFixed(2)}</td>
+                    <td className="td-detail" data-label="Sale">PKR {item.salePrice.toFixed(2)}</td>
+                    <td className="td-detail" data-label="Value">PKR {stockValue.toFixed(2)}</td>
+                    <td className="td-detail" data-label="Status">
                       <span style={{ 
                         padding: '0.25rem 0.75rem', 
                         borderRadius: '12px', 

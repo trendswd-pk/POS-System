@@ -2,14 +2,28 @@ import React, { useState, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import Items from './pages/Items'
 import StockPurchase from './pages/StockPurchase'
+import StockPurchaseForm from './pages/StockPurchaseForm'
+import StockPurchaseView from './pages/StockPurchaseView'
 import StockReturn from './pages/StockReturn'
+import StockReturnForm from './pages/StockReturnForm'
+import StockReturnView from './pages/StockReturnView'
 import Sale from './pages/Sale'
+import SaleForm from './pages/SaleForm'
+import SaleView from './pages/SaleView'
 import SaleReturn from './pages/SaleReturn'
+import SaleReturnForm from './pages/SaleReturnForm'
+import SaleReturnView from './pages/SaleReturnView'
 import ClosingStock from './pages/ClosingStock'
+import Reports from './pages/Reports'
 import Users from './pages/Users'
+import ItemForm from './pages/ItemForm'
+import ItemMovement from './pages/ItemMovement'
+import Categories from './pages/Categories'
+import CategoryForm from './pages/CategoryForm'
+import UserForm from './pages/UserForm'
 import Settings from './pages/Settings'
 import Login from './pages/Login'
-import { getCurrentUser, setCurrentUser, getSettings, getSettingsSync, subscribeSettings } from './utils/storage'
+import { getCurrentUser, setCurrentUser, getSettings, getSettingsSync, subscribeSettings, repairItemDocumentLinks } from './utils/storage'
 import './App.css'
 
 function Navigation() {
@@ -67,9 +81,21 @@ function Navigation() {
     { path: '/stock-return', label: 'Stock Return', icon: '↩️' },
     { path: '/', label: 'Items', icon: '📦' },
     { path: '/closing-stock', label: 'Closing Stock', icon: '📊' },
+    { path: '/reports', label: 'Reports', icon: '📈' },
     { path: '/users', label: 'Users', icon: '👥' },
     { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
+
+  const isNavActive = (path) => {
+    if (path === '/') {
+      return (
+        location.pathname === '/' ||
+        location.pathname.startsWith('/items/') ||
+        location.pathname.startsWith('/categories')
+      )
+    }
+    return location.pathname === path || location.pathname.startsWith(`${path}/`)
+  }
 
   return (
     <>
@@ -128,7 +154,7 @@ function Navigation() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`nav-link ${location.pathname === item.path ? 'active' : ''}`}
+                className={`nav-link ${isNavActive(item.path) ? 'active' : ''}`}
                 onClick={() => setMenuOpen(false)}
               >
                 <span className="nav-icon" aria-hidden="true">{item.icon}</span>
@@ -170,6 +196,13 @@ function ProtectedRoute({ children }) {
 }
 
 function Layout({ children }) {
+  useEffect(() => {
+    // One-time: re-link bills if older item saves regenerated UUIDs
+    repairItemDocumentLinks().catch((error) => {
+      console.error('Item link repair failed:', error)
+    })
+  }, [])
+
   return (
     <div className="app">
       <Navigation />
@@ -192,10 +225,73 @@ function App() {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/items/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <ItemForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/items/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <ItemForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/items/:id/movement" element={
+          <ProtectedRoute>
+            <Layout>
+              <ItemMovement />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/categories" element={
+          <ProtectedRoute>
+            <Layout>
+              <Categories />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/categories/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <CategoryForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/categories/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <CategoryForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
         <Route path="/stock-purchase" element={
           <ProtectedRoute>
             <Layout>
               <StockPurchase />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/stock-purchase/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockPurchaseForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/stock-purchase/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockPurchaseForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/stock-purchase/:id" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockPurchaseView />
             </Layout>
           </ProtectedRoute>
         } />
@@ -206,10 +302,52 @@ function App() {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/stock-return/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockReturnForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/stock-return/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockReturnForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/stock-return/:id" element={
+          <ProtectedRoute>
+            <Layout>
+              <StockReturnView />
+            </Layout>
+          </ProtectedRoute>
+        } />
         <Route path="/sale" element={
           <ProtectedRoute>
             <Layout>
               <Sale />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/sale/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/sale/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/sale/:id" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleView />
             </Layout>
           </ProtectedRoute>
         } />
@@ -220,6 +358,27 @@ function App() {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/sale-return/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleReturnForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/sale-return/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleReturnForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/sale-return/:id" element={
+          <ProtectedRoute>
+            <Layout>
+              <SaleReturnView />
+            </Layout>
+          </ProtectedRoute>
+        } />
         <Route path="/closing-stock" element={
           <ProtectedRoute>
             <Layout>
@@ -227,10 +386,31 @@ function App() {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/reports" element={
+          <ProtectedRoute>
+            <Layout>
+              <Reports />
+            </Layout>
+          </ProtectedRoute>
+        } />
         <Route path="/users" element={
           <ProtectedRoute>
             <Layout>
               <Users />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/users/new" element={
+          <ProtectedRoute>
+            <Layout>
+              <UserForm />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/users/:id/edit" element={
+          <ProtectedRoute>
+            <Layout>
+              <UserForm />
             </Layout>
           </ProtectedRoute>
         } />
