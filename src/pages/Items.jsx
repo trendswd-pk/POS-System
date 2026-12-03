@@ -317,34 +317,19 @@ function Items() {
     <div className="page-container">
       <div className="page-header">
         <h1 className="page-title">Items Management</h1>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <div style={{ position: 'relative', display: 'inline-block' }}>
+        <div className="page-toolbar">
+          <div className="search-field">
             <input
               type="text"
               className="form-input"
               placeholder="Search by name, code, or category..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ maxWidth: '300px', paddingRight: '2rem' }}
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: '1.2rem',
-                  color: '#6b7280',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
+                className="search-clear"
                 title="Clear search"
               >
                 ✕
@@ -389,7 +374,7 @@ function Items() {
                   <td>PKR {item.purchasePrice.toFixed(2)}</td>
                   <td>PKR {item.salePrice.toFixed(2)}</td>
                   <td>
-                    <div style={{ position: 'relative', display: 'inline-block' }}>
+                    <div className="action-menu">
                       <button
                         className="btn btn-secondary"
                         onClick={(e) => {
@@ -623,7 +608,7 @@ function Items() {
 
       {showMovementModal && selectedItem && (
         <div className="modal" onClick={closeMovementModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '900px', width: '95%' }}>
+          <div className="modal-content modal-xl" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">
                 Movement History - {selectedItem.name} ({selectedItem.code})
@@ -631,7 +616,7 @@ function Items() {
               <button className="close-btn" onClick={closeMovementModal}>×</button>
             </div>
             <div style={{ padding: '1rem 0', borderBottom: '1px solid #e5e7eb', marginBottom: '1rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', alignItems: 'end' }}>
+              <div className="filter-grid">
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>Status Filter</label>
                   <select

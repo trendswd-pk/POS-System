@@ -15,80 +15,151 @@ function Navigation() {
   const location = useLocation()
   const navigate = useNavigate()
   const [currentUser, setCurrentUserState] = useState(getCurrentUser())
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
-    // Update user state when it changes
-    const user = getCurrentUser()
-    setCurrentUserState(user)
+    setCurrentUserState(getCurrentUser())
+    setMenuOpen(false)
   }, [location])
+
+  useEffect(() => {
+    if (!menuOpen) return
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   const handleLogout = () => {
     if (window.confirm('Are you sure you want to logout?')) {
+      setMenuOpen(false)
       setCurrentUser(null)
       setCurrentUserState(null)
       navigate('/login')
     }
   }
-  
+
   const navItems = [
-    { path: '/', label: 'Items', icon: '📦' },
-    { path: '/stock-purchase', label: 'Stock Purchase', icon: '🛒' },
-    { path: '/stock-return', label: 'Stock Return', icon: '↩️' },
     { path: '/sale', label: 'Sale', icon: '💰' },
     { path: '/sale-return', label: 'Sale Return', icon: '🔄' },
+    { path: '/stock-purchase', label: 'Stock Purchase', icon: '🛒' },
+    { path: '/stock-return', label: 'Stock Return', icon: '↩️' },
+    { path: '/', label: 'Items', icon: '📦' },
     { path: '/closing-stock', label: 'Closing Stock', icon: '📊' },
     { path: '/users', label: 'Users', icon: '👥' },
   ]
 
   return (
-    <nav className="navbar">
-      <div className="nav-container">
-        <h1 className="nav-title">POS System</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div className="nav-links">
+    <>
+      <nav className="navbar">
+        <div className="nav-container">
+          <div className="nav-brand-group">
+            <button
+              type="button"
+              className="nav-toggler"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="nav-offcanvas"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span className={`nav-toggler-icon ${menuOpen ? 'open' : ''}`} />
+            </button>
+            <Link to="/" className="nav-title" onClick={() => setMenuOpen(false)}>
+              POS System
+            </Link>
+          </div>
+
+          <div className="nav-desktop">
+            <div className="nav-links">
+              {navItems.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`nav-link ${location.pathname === item.path ? 'active' : ''}`}
+                >
+                  <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="nav-link-label">{item.label}</span>
+                </Link>
+              ))}
+            </div>
+
+            {currentUser && (
+              <div className="nav-user">
+                <span className="nav-username">{currentUser.username}</span>
+                <button type="button" className="nav-logout-btn" onClick={handleLogout}>
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      <div
+        className={`nav-backdrop ${menuOpen ? 'show' : ''}`}
+        onClick={() => setMenuOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        id="nav-offcanvas"
+        className={`nav-offcanvas ${menuOpen ? 'show' : ''}`}
+        aria-hidden={!menuOpen}
+      >
+        <div className="nav-offcanvas-header">
+          <span className="nav-offcanvas-title">Menu</span>
+          <button
+            type="button"
+            className="nav-offcanvas-close"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="nav-offcanvas-body">
+          <div className="nav-links nav-links-mobile">
             {navItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 className={`nav-link ${location.pathname === item.path ? 'active' : ''}`}
+                onClick={() => setMenuOpen(false)}
               >
-                <span className="nav-icon">{item.icon}</span>
-                {item.label}
+                <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                <span className="nav-link-label">{item.label}</span>
               </Link>
             ))}
           </div>
+
           {currentUser && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginLeft: '1rem', paddingLeft: '1rem', borderLeft: '1px solid rgba(255, 255, 255, 0.3)' }}>
-              <span style={{ color: 'white', fontSize: '0.875rem' }}>
-                {currentUser.username}
-              </span>
-              <button
-                onClick={handleLogout}
-                style={{
-                  padding: '0.5rem 1rem',
-                  background: 'rgba(255, 255, 255, 0.2)',
-                  border: '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: '8px',
-                  color: 'white',
-                  cursor: 'pointer',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                  transition: 'all 0.3s ease'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.3)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'
-                }}
-              >
-                🚪 Logout
+            <div className="nav-offcanvas-footer">
+              <div className="nav-user-mobile">
+                <span className="nav-user-avatar" aria-hidden="true">
+                  {currentUser.username?.charAt(0)?.toUpperCase() || 'U'}
+                </span>
+                <div>
+                  <div className="nav-username">{currentUser.username}</div>
+                  <div className="nav-user-role">Signed in</div>
+                </div>
+              </div>
+              <button type="button" className="nav-logout-btn nav-logout-btn-block" onClick={handleLogout}>
+                Logout
               </button>
             </div>
           )}
         </div>
-      </div>
-    </nav>
+      </aside>
+    </>
   )
 }
 

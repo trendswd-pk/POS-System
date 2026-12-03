@@ -409,34 +409,19 @@ function SaleReturn() {
     <div className="page-container">
       <div className="page-header">
         <h1 className="page-title">Sale Return</h1>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <div style={{ position: 'relative', display: 'inline-block' }}>
+        <div className="page-toolbar">
+          <div className="search-field">
             <input
               type="text"
               className="form-input"
               placeholder="Search by return number, customer, date, or items..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ maxWidth: '300px', paddingRight: '2rem' }}
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: '1.2rem',
-                  color: '#6b7280',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
+                className="search-clear"
                 title="Clear search"
               >
                 ✕
@@ -493,7 +478,7 @@ function SaleReturn() {
                   <td>{return_.customerName}</td>
                   <td>PKR {return_.totalAmount?.toFixed(2) || '0.00'}</td>
                   <td>
-                    <div style={{ position: 'relative', display: 'inline-block' }}>
+                    <div className="action-menu">
                       <button
                         className="btn btn-secondary"
                         onClick={(e) => toggleMenu(return_.id, e)}
@@ -641,14 +626,14 @@ function SaleReturn() {
 
       {showModal && (
         <div className="modal">
-          <div className="modal-content" style={{ maxWidth: '700px' }}>
+          <div className="modal-content modal-lg">
             <div className="modal-header">
               <h2 className="modal-title">New Sale Return</h2>
               <button className="close-btn" onClick={() => setShowModal(false)}>×</button>
             </div>
             <form onSubmit={handleSubmit}>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <div className="form-group" style={{ flex: 1 }}>
+              <div className="form-row">
+                <div className="form-group">
                   <label className="form-label">Date *</label>
                   <input
                     type="date"
@@ -658,7 +643,7 @@ function SaleReturn() {
                     required
                   />
                 </div>
-                <div className="form-group" style={{ flex: 1 }}>
+                <div className="form-group">
                   <label className="form-label">Customer Name *</label>
                   <input
                     type="text"
@@ -682,8 +667,8 @@ function SaleReturn() {
 
               <div style={{ marginTop: '2rem', marginBottom: '1rem' }}>
                 <h3 style={{ marginBottom: '1rem' }}>Add Items to Return</h3>
-                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                  <div style={{ flex: 2, position: 'relative' }}>
+                <div className="add-item-row">
+                  <div className="add-item-search">
                     <input
                       type="text"
                       className="form-input"
@@ -701,28 +686,12 @@ function SaleReturn() {
                       onKeyPress={handleKeyPress}
                     />
                     {showItemDropdown && filteredItems.length > 0 && (
-                      <div style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: 0,
-                        right: 0,
-                        backgroundColor: 'white',
-                        border: '1px solid #ccc',
-                        borderRadius: '4px',
-                        maxHeight: '200px',
-                        overflowY: 'auto',
-                        zIndex: 1000,
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                      }}>
+                      <div className="item-dropdown">
                         {filteredItems.map((item) => (
                           <div
                             key={item.id}
                             onClick={() => handleItemSelect(item.id)}
-                            style={{
-                              padding: '0.75rem',
-                              cursor: 'pointer',
-                              borderBottom: '1px solid #eee'
-                            }}
+                            className="item-dropdown-option"
                             onMouseEnter={(e) => e.target.style.backgroundColor = '#f0f0f0'}
                             onMouseLeave={(e) => e.target.style.backgroundColor = 'white'}
                           >
@@ -737,7 +706,6 @@ function SaleReturn() {
                     step="1"
                     min="1"
                     className="form-input"
-                    style={{ flex: 1 }}
                     placeholder="Quantity"
                     value={selectedItem.quantity}
                     onChange={(e) => {
@@ -751,7 +719,6 @@ function SaleReturn() {
                     type="number"
                     step="0.01"
                     className="form-input"
-                    style={{ flex: 1 }}
                     placeholder="Price"
                     value={selectedItem.price}
                     onChange={(e) => setSelectedItem({ ...selectedItem, price: e.target.value })}
@@ -861,7 +828,7 @@ function SaleReturn() {
                         ))}
                       </tbody>
                     </table>
-                    <div style={{ marginTop: '1rem', textAlign: 'right', fontSize: '1.2rem', fontWeight: 'bold' }}>
+                    <div className="table-total">
                       Total: PKR {returnItems.reduce((sum, item) => sum + item.total, 0).toFixed(2)}
                     </div>
                   </div>
@@ -886,14 +853,14 @@ function SaleReturn() {
 
       {viewingReturn && (
         <div className="modal" onClick={() => setViewingReturn(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '700px', width: '95%' }}>
+          <div className="modal-content modal-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">Sale Return - {viewingReturn.returnNumber}</h2>
               <button className="close-btn" onClick={() => setViewingReturn(null)}>×</button>
             </div>
             <div style={{ padding: '1rem 0' }}>
               <div style={{ marginBottom: '1.5rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+                <div className="detail-grid">
                   <div>
                     <strong>Date:</strong> {new Date(viewingReturn.date).toLocaleDateString()}
                   </div>

@@ -166,17 +166,7 @@ function Users() {
   return (
     <div className="page-container">
       {!isAdmin && (
-        <div style={{
-          background: '#fef3c7',
-          border: '1px solid #fbbf24',
-          borderRadius: '8px',
-          padding: '1rem',
-          marginBottom: '1.5rem',
-          color: '#92400e',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
+        <div className="alert-banner">
           <span style={{ fontSize: '1.2rem' }}>🔒</span>
           <span>You have read-only access. Only admin can edit users.</span>
         </div>
@@ -184,34 +174,19 @@ function Users() {
       <div className="page-header">
         <h1 className="page-title">User Management</h1>
         {currentUser && currentUser.username === 'admin' && (
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <div style={{ position: 'relative', display: 'inline-block' }}>
+          <div className="page-toolbar">
+            <div className="search-field">
               <input
                 type="text"
                 className="form-input"
                 placeholder="Search by username or name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ maxWidth: '300px', paddingRight: '2rem' }}
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  style={{
-                    position: 'absolute',
-                    right: '0.5rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '1.2rem',
-                    color: '#6b7280',
-                    padding: '0.25rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
+                  className="search-clear"
                   title="Clear search"
                 >
                   ✕
@@ -224,34 +199,19 @@ function Users() {
           </div>
         )}
         {currentUser && currentUser.username !== 'admin' && (
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <div style={{ position: 'relative', display: 'inline-block' }}>
+          <div className="page-toolbar">
+            <div className="search-field">
               <input
                 type="text"
                 className="form-input"
                 placeholder="Search by username or name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ maxWidth: '300px', paddingRight: '2rem' }}
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  style={{
-                    position: 'absolute',
-                    right: '0.5rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '1.2rem',
-                    color: '#6b7280',
-                    padding: '0.25rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
+                  className="search-clear"
                   title="Clear search"
                 >
                   ✕
@@ -341,7 +301,7 @@ function Users() {
 
       {showModal && (
         <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
+          <div className="modal-content modal-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">
                 {editingUser ? 'Edit User' : 'Add New User'}
@@ -390,16 +350,13 @@ function Users() {
                     </span>
                   )}
                 </label>
-                <div style={{ 
-                  border: '1px solid #e5e7eb', 
-                  borderRadius: '8px', 
-                  padding: '1rem',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: '0.75rem',
-                  opacity: currentUser && currentUser.username !== 'admin' ? 0.6 : 1,
-                  pointerEvents: currentUser && currentUser.username !== 'admin' ? 'none' : 'auto'
-                }}>
+                <div
+                  className="permissions-grid"
+                  style={{
+                    opacity: currentUser && currentUser.username !== 'admin' ? 0.6 : 1,
+                    pointerEvents: currentUser && currentUser.username !== 'admin' ? 'none' : 'auto'
+                  }}
+                >
                   {Object.entries(permissionLabels).map(([key, label]) => (
                     <label
                       key={key}

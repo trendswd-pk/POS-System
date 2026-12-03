@@ -78,33 +78,18 @@ function ClosingStock() {
     <div className="page-container">
       <div className="page-header">
         <h1 className="page-title">Closing Stock</h1>
-        <div style={{ position: 'relative', display: 'inline-block' }}>
+        <div className="search-field">
           <input
             type="text"
             className="form-input"
             placeholder="Search by name, code, or category..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ maxWidth: '300px', paddingRight: '2rem' }}
           />
           {searchTerm && (
             <button
               onClick={() => setSearchTerm('')}
-              style={{
-                position: 'absolute',
-                right: '0.5rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '1.2rem',
-                color: '#6b7280',
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              className="search-clear"
               title="Clear search"
             >
               ✕

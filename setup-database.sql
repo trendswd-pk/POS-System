@@ -24,17 +24,20 @@
 --      opening Database → Tables once (forces reconnect)
 -- =====================================================
 
--- Extensions (install into the "extensions" schema — current Supabase default)
+-- pgcrypto: needed for crypt()/gen_salt() password hashing only.
+-- Prefer the Supabase "extensions" schema; IF NOT EXISTS will no-op if
+-- pgcrypto is already installed in another schema (e.g. public).
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- =====================================================
 -- CREATE TABLES
--- Uses gen_random_uuid() (built into modern Postgres / Supabase)
+-- UUID defaults use pg_catalog.gen_random_uuid() — built into Postgres 13+
+-- (current Supabase). This does NOT depend on pgcrypto or search_path.
 -- =====================================================
 
 -- Items Table
 CREATE TABLE IF NOT EXISTS public.items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   code TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   category TEXT DEFAULT '',
@@ -46,7 +49,7 @@ CREATE TABLE IF NOT EXISTS public.items (
 
 -- Stock Purchases Table
 CREATE TABLE IF NOT EXISTS public.stock_purchases (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   invoice_number TEXT UNIQUE NOT NULL,
   supplier_name TEXT NOT NULL,
   date DATE NOT NULL,
@@ -59,7 +62,7 @@ CREATE TABLE IF NOT EXISTS public.stock_purchases (
 
 -- Stock Returns Table
 CREATE TABLE IF NOT EXISTS public.stock_returns (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   return_number TEXT UNIQUE NOT NULL,
   supplier_name TEXT NOT NULL,
   date DATE NOT NULL,
@@ -72,7 +75,7 @@ CREATE TABLE IF NOT EXISTS public.stock_returns (
 
 -- Sales Table
 CREATE TABLE IF NOT EXISTS public.sales (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   invoice_number TEXT UNIQUE NOT NULL,
   customer_name TEXT NOT NULL,
   date DATE NOT NULL,
@@ -85,7 +88,7 @@ CREATE TABLE IF NOT EXISTS public.sales (
 
 -- Sale Returns Table
 CREATE TABLE IF NOT EXISTS public.sale_returns (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   return_number TEXT UNIQUE NOT NULL,
   customer_name TEXT NOT NULL,
   date DATE NOT NULL,
@@ -98,7 +101,7 @@ CREATE TABLE IF NOT EXISTS public.sale_returns (
 
 -- Users Table (app uses custom auth via anon key — not Supabase Auth)
 CREATE TABLE IF NOT EXISTS public.users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   username TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,
   full_name TEXT NOT NULL,
@@ -229,19 +232,24 @@ ON CONFLICT (username) DO NOTHING;
 -- =====================================================
 -- HASH PLAIN-TEXT PASSWORDS (bcrypt via pgcrypto)
 -- =====================================================
+-- search_path covers both common install locations:
+--   extensions (Supabase default) and public (older installs).
+-- Local to this DO block only (third arg = true).
 
 DO $$
 DECLARE
   user_record RECORD;
   hashed_pwd TEXT;
 BEGIN
+  PERFORM set_config('search_path', 'extensions, public, pg_catalog', true);
+
   FOR user_record IN
     SELECT id, username, password
     FROM public.users
     WHERE password NOT LIKE '$2a$%'
       AND password NOT LIKE '$2b$%'
   LOOP
-    hashed_pwd := extensions.crypt(user_record.password, extensions.gen_salt('bf', 10));
+    hashed_pwd := crypt(user_record.password, gen_salt('bf', 10));
 
     UPDATE public.users
     SET password = hashed_pwd,
