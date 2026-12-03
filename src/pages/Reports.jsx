@@ -100,6 +100,18 @@ function Reports() {
   const initial = getPresetRange('month')
   const [fromDate, setFromDate] = useState(initial.from)
   const [toDate, setToDate] = useState(initial.to)
+  const [expandedItemId, setExpandedItemId] = useState(null)
+  const [expandedDay, setExpandedDay] = useState(null)
+  const [itemSearch, setItemSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
+  const toggleItemRow = (id) => {
+    setExpandedItemId((current) => (current === id ? null : id))
+  }
+
+  const toggleDayRow = (date) => {
+    setExpandedDay((current) => (current === date ? null : date))
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -300,6 +312,21 @@ function Reports() {
     win.document.close()
   }
 
+  const filteredItemRows = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase()
+    if (!q) return report.itemRows
+    return report.itemRows.filter((row) =>
+      row.name.toLowerCase().includes(q) ||
+      row.code.toLowerCase().includes(q) ||
+      (row.category && row.category.toLowerCase().includes(q))
+    )
+  }, [report.itemRows, itemSearch])
+
+  const maxDailySales = useMemo(
+    () => Math.max(...report.daily.map(d => d.netSales), 1),
+    [report.daily]
+  )
+
   if (loading) {
     return (
       <div className="page-container">
@@ -307,8 +334,6 @@ function Reports() {
       </div>
     )
   }
-
-  const maxDailySales = Math.max(...report.daily.map(d => d.netSales), 1)
 
   return (
     <div className="page-container reports-page">
@@ -318,7 +343,18 @@ function Reports() {
           <span className="title-short">Reports</span>
         </h1>
         <div className="page-toolbar">
-          <div className="page-header-actions">
+          <div className="page-header-actions report-header-actions">
+            <button
+              type="button"
+              className={`btn btn-secondary btn-icon-responsive${filtersOpen ? ' is-active' : ''}`}
+              onClick={() => setFiltersOpen((open) => !open)}
+              title="Filters"
+              aria-label="Filters"
+              aria-expanded={filtersOpen}
+            >
+              <span className="btn-icon" aria-hidden="true">🔎</span>
+              <span className="btn-label">Filter</span>
+            </button>
             <button type="button" className="btn btn-secondary btn-icon-responsive" onClick={handlePrint} title="Print Report" aria-label="Print Report">
               <span className="btn-icon" aria-hidden="true">🖨️</span>
               <span className="btn-label">Print</span>
@@ -327,46 +363,59 @@ function Reports() {
         </div>
       </div>
 
-      <section className="report-filters">
-        <div className="report-presets">
-          {PRESETS.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              className={`report-chip ${preset === p.id ? 'active' : ''}`}
-              onClick={() => applyPreset(p.id)}
-            >
-              {p.label}
+      {filtersOpen && (
+        <section className="report-filters">
+          <div className="report-filters-head">
+            <strong>Report Filters</strong>
+            <button type="button" className="search-clear" onClick={() => setFiltersOpen(false)} title="Close" aria-label="Close filters">
+              ✕
             </button>
-          ))}
-        </div>
-        <div className="report-date-row">
-          <div className="pos-field">
-            <label>From</label>
-            <input
-              type="date"
-              className="form-input"
-              value={fromDate}
-              onChange={(e) => {
-                setPreset('custom')
-                setFromDate(e.target.value)
-              }}
-            />
           </div>
-          <div className="pos-field">
-            <label>To</label>
-            <input
-              type="date"
-              className="form-input"
-              value={toDate}
-              onChange={(e) => {
-                setPreset('custom')
-                setToDate(e.target.value)
-              }}
-            />
+          <div className="report-date-row report-filter-row">
+            <div className="pos-field">
+              <label>Period</label>
+              <select
+                className="form-input"
+                value={preset}
+                onChange={(e) => applyPreset(e.target.value)}
+              >
+                {PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="pos-field">
+              <label>From</label>
+              <input
+                type="date"
+                className="form-input"
+                value={fromDate}
+                onChange={(e) => {
+                  setPreset('custom')
+                  setFromDate(e.target.value)
+                }}
+              />
+            </div>
+            <div className="pos-field">
+              <label>To</label>
+              <input
+                type="date"
+                className="form-input"
+                value={toDate}
+                onChange={(e) => {
+                  setPreset('custom')
+                  setToDate(e.target.value)
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+          <div className="report-filter-summary">
+            {PRESETS.find((p) => p.id === preset)?.label || 'Custom'} · {fromDate} → {toDate}
+          </div>
+        </section>
+      )}
 
       <section className="report-kpi-grid">
         <article className="report-kpi sales">
@@ -464,62 +513,101 @@ function Reports() {
       <section className="report-panel">
         <div className="report-panel-header">
           <h2>Item-wise Profit</h2>
-          <span>by purchase vs sale price</span>
+          <span>{filteredItemRows.length} products</span>
         </div>
         {report.itemRows.length === 0 ? (
           <div className="empty-state" style={{ padding: '1.5rem' }}>
             <p>No sold items in this period.</p>
           </div>
         ) : (
-          <div className="table-container">
-            <table className="table table-cards">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Qty</th>
-                  <th>Purchase</th>
-                  <th>Sale</th>
-                  <th>Cost</th>
-                  <th>Revenue</th>
-                  <th>Profit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.itemRows.map(row => (
-                  <tr key={row.itemId} className="card-row">
-                    <td className="td-main" data-label="Item">
-                      <div className="card-title-text">
-                        <span className="card-title">{row.name}</span>
-                        <span className="card-sub">{row.code}{row.category ? ` · ${row.category}` : ''}</span>
-                      </div>
-                    </td>
-                    <td data-label="Qty">{row.qty}</td>
-                    <td data-label="Purchase">{formatMoney(row.purchasePrice)}</td>
-                    <td data-label="Sale">{formatMoney(row.salePrice)}</td>
-                    <td data-label="Cost">{formatMoney(row.cost)}</td>
-                    <td data-label="Revenue">{formatMoney(row.revenue)}</td>
-                    <td data-label="Profit" style={{ fontWeight: 700, color: row.profit >= 0 ? '#059669' : '#dc2626' }}>
-                      {formatMoney(row.profit)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="search-field report-item-search">
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Search product by name, code, category..."
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+              />
+              {itemSearch && (
+                <button type="button" className="search-clear" onClick={() => setItemSearch('')} title="Clear">
+                  ✕
+                </button>
+              )}
+            </div>
+            {filteredItemRows.length === 0 ? (
+              <div className="empty-state" style={{ padding: '1.5rem' }}>
+                <p>No products match your search.</p>
+              </div>
+            ) : (
+              <div className="table-container report-scroll">
+                <table className="table table-cards accordion-cards report-item-cards">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Qty</th>
+                      <th>Purchase</th>
+                      <th>Sale</th>
+                      <th>Cost</th>
+                      <th>Revenue</th>
+                      <th>Profit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredItemRows.map((row) => {
+                      const isExpanded = expandedItemId === row.itemId
+                      const profitColor = row.profit >= 0 ? '#059669' : '#dc2626'
+                      return (
+                        <tr
+                          key={row.itemId}
+                          className={`card-row${isExpanded ? ' is-expanded' : ''}`}
+                          onClick={() => toggleItemRow(row.itemId)}
+                        >
+                          <td className="td-main" data-label="Item">
+                            <div className="card-title-text">
+                              <span className="card-title">
+                                {row.name}
+                                <span className={`card-expand-chevron${isExpanded ? ' open' : ''}`} aria-hidden="true">▾</span>
+                              </span>
+                              <span className="card-sub">
+                                {row.code}{row.category ? ` · ${row.category}` : ''}
+                                <span className="card-stock-hint" style={{ color: profitColor }}>
+                                  {' · '}{formatMoney(row.profit)}
+                                </span>
+                              </span>
+                            </div>
+                          </td>
+                          <td className="td-detail" data-label="Qty">{row.qty}</td>
+                          <td className="td-detail" data-label="Purchase">{formatMoney(row.purchasePrice)}</td>
+                          <td className="td-detail" data-label="Sale">{formatMoney(row.salePrice)}</td>
+                          <td className="td-detail" data-label="Cost">{formatMoney(row.cost)}</td>
+                          <td className="td-detail" data-label="Revenue">{formatMoney(row.revenue)}</td>
+                          <td className="td-detail" data-label="Profit" style={{ fontWeight: 700, color: profitColor }}>
+                            {formatMoney(row.profit)}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </section>
 
       <section className="report-panel">
         <div className="report-panel-header">
           <h2>Daily Breakdown</h2>
+          <span>{report.daily.length} days</span>
         </div>
         {report.daily.length === 0 ? (
           <div className="empty-state" style={{ padding: '1.5rem' }}>
             <p>No daily data.</p>
           </div>
         ) : (
-          <div className="table-container">
-            <table className="table table-cards">
+          <div className="table-container report-scroll">
+            <table className="table table-cards accordion-cards report-day-cards">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -531,21 +619,31 @@ function Reports() {
                 </tr>
               </thead>
               <tbody>
-                {report.daily.map(day => (
-                  <tr key={day.date} className="card-row">
-                    <td className="td-main" data-label="Date">
-                      <div className="card-title-text">
-                        <span className="card-title">{new Date(day.date).toLocaleDateString()}</span>
-                        <span className="card-sub">Net sales {formatMoney(day.netSales)}</span>
-                      </div>
-                    </td>
-                    <td data-label="Sales">{formatMoney(day.sales)}</td>
-                    <td data-label="Sale Returns">{formatMoney(day.saleReturns)}</td>
-                    <td data-label="Purchases">{formatMoney(day.purchases)}</td>
-                    <td data-label="Purchase Returns">{formatMoney(day.stockReturns)}</td>
-                    <td data-label="Net Sales">{formatMoney(day.netSales)}</td>
-                  </tr>
-                ))}
+                {report.daily.map((day) => {
+                  const isExpanded = expandedDay === day.date
+                  return (
+                    <tr
+                      key={day.date}
+                      className={`card-row${isExpanded ? ' is-expanded' : ''}`}
+                      onClick={() => toggleDayRow(day.date)}
+                    >
+                      <td className="td-main" data-label="Date">
+                        <div className="card-title-text">
+                          <span className="card-title">
+                            {new Date(day.date).toLocaleDateString()}
+                            <span className={`card-expand-chevron${isExpanded ? ' open' : ''}`} aria-hidden="true">▾</span>
+                          </span>
+                          <span className="card-sub">Net sales {formatMoney(day.netSales)}</span>
+                        </div>
+                      </td>
+                      <td className="td-detail" data-label="Sales">{formatMoney(day.sales)}</td>
+                      <td className="td-detail" data-label="Sale Returns">{formatMoney(day.saleReturns)}</td>
+                      <td className="td-detail" data-label="Purchases">{formatMoney(day.purchases)}</td>
+                      <td className="td-detail" data-label="Purchase Returns">{formatMoney(day.stockReturns)}</td>
+                      <td className="td-detail" data-label="Net Sales">{formatMoney(day.netSales)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

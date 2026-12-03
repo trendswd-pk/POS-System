@@ -926,42 +926,48 @@ textarea.form-input {
   gap: 0.85rem;
 }
 
+.report-header-actions .btn.is-active {
+  border-color: #667eea;
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
 .report-filters {
   background: #fff;
   border-radius: 12px;
   padding: 0.85rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  border: 1.5px solid #c7d2fe;
+  animation: cardDetailIn 0.16s ease;
 }
 
-.report-presets {
+.report-filters-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-.report-chip {
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
-  color: #374151;
-  border-radius: 999px;
-  padding: 0.45rem 0.8rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 36px;
+.report-filters-head strong {
+  font-size: 0.9rem;
+  color: #111827;
 }
 
-.report-chip.active {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-color: transparent;
-  color: #fff;
+.report-filter-summary {
+  margin-top: 0.7rem;
+  font-size: 0.78rem;
+  color: #6b7280;
 }
 
 .report-date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.65rem;
+}
+
+.report-filter-row {
+  grid-template-columns: minmax(140px, 1.1fr) 1fr 1fr;
 }
 
 .report-kpi-grid {
@@ -1091,6 +1097,16 @@ textarea.form-input {
   line-height: 1.45;
 }
 
+.report-item-search {
+  margin: 0 0 0.75rem;
+}
+
+.report-scroll {
+  max-height: min(58vh, 520px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .report-bars {
   display: flex;
   flex-direction: column;
@@ -1153,8 +1169,19 @@ textarea.form-input {
     border-radius: 10px;
   }
 
-  .report-date-row {
+  .report-date-row,
+  .report-filter-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 577px) and (max-width: 767.98px) {
+  .report-filter-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .report-filter-row .pos-field:first-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1766,6 +1793,13 @@ textarea.form-input {
     padding: 0;
     border-radius: 0;
     margin-top: 0.75rem;
+  }
+
+  .table-container.report-scroll:has(.table-cards) {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    max-height: min(52vh, 420px);
+    padding-right: 0.15rem;
   }
 
   .table.table-cards {
