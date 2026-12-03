@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getUsers, setCurrentUser, getCurrentUser } from '../utils/storage'
+import { getUsers, setCurrentUser, getCurrentUser, getSettings, getSettingsSync, subscribeSettings } from '../utils/storage'
 import { comparePassword } from '../utils/password'
 import '../App.css'
 
@@ -8,6 +8,8 @@ function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [brandName, setBrandName] = useState(getSettingsSync().brandName)
+  const [tagline, setTagline] = useState(getSettingsSync().tagline)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -16,6 +18,17 @@ function Login() {
       navigate('/')
     }
   }, [navigate])
+
+  useEffect(() => {
+    getSettings().then((settings) => {
+      setBrandName(settings.brandName)
+      setTagline(settings.tagline)
+    })
+    return subscribeSettings((settings) => {
+      setBrandName(settings.brandName)
+      setTagline(settings.tagline)
+    })
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -60,8 +73,8 @@ function Login() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1>POS System</h1>
-        <p className="login-subtitle">Please login to continue</p>
+        <h1>{brandName}</h1>
+        <p className="login-subtitle">{tagline || 'Please login to continue'}</p>
 
         <form onSubmit={handleSubmit}>
           {error && <div className="login-error">{error}</div>}

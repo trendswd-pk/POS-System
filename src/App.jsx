@@ -7,8 +7,9 @@ import Sale from './pages/Sale'
 import SaleReturn from './pages/SaleReturn'
 import ClosingStock from './pages/ClosingStock'
 import Users from './pages/Users'
+import Settings from './pages/Settings'
 import Login from './pages/Login'
-import { getCurrentUser, setCurrentUser } from './utils/storage'
+import { getCurrentUser, setCurrentUser, getSettings, getSettingsSync, subscribeSettings } from './utils/storage'
 import './App.css'
 
 function Navigation() {
@@ -16,11 +17,23 @@ function Navigation() {
   const navigate = useNavigate()
   const [currentUser, setCurrentUserState] = useState(getCurrentUser())
   const [menuOpen, setMenuOpen] = useState(false)
+  const [brandName, setBrandName] = useState(getSettingsSync().brandName)
 
   useEffect(() => {
     setCurrentUserState(getCurrentUser())
     setMenuOpen(false)
   }, [location])
+
+  useEffect(() => {
+    getSettings().then((settings) => {
+      setBrandName(settings.brandName)
+      document.title = settings.brandName
+    })
+    return subscribeSettings((settings) => {
+      setBrandName(settings.brandName)
+      document.title = settings.brandName
+    })
+  }, [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -55,6 +68,7 @@ function Navigation() {
     { path: '/', label: 'Items', icon: '📦' },
     { path: '/closing-stock', label: 'Closing Stock', icon: '📊' },
     { path: '/users', label: 'Users', icon: '👥' },
+    { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
 
   return (
@@ -73,33 +87,15 @@ function Navigation() {
               <span className={`nav-toggler-icon ${menuOpen ? 'open' : ''}`} />
             </button>
             <Link to="/" className="nav-title" onClick={() => setMenuOpen(false)}>
-              POS System
+              {brandName}
             </Link>
           </div>
 
-          <div className="nav-desktop">
-            <div className="nav-links">
-              {navItems.map((item) => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`nav-link ${location.pathname === item.path ? 'active' : ''}`}
-                >
-                  <span className="nav-icon" aria-hidden="true">{item.icon}</span>
-                  <span className="nav-link-label">{item.label}</span>
-                </Link>
-              ))}
+          {currentUser && (
+            <div className="nav-bar-user">
+              <span className="nav-username">{currentUser.username}</span>
             </div>
-
-            {currentUser && (
-              <div className="nav-user">
-                <span className="nav-username">{currentUser.username}</span>
-                <button type="button" className="nav-logout-btn" onClick={handleLogout}>
-                  Logout
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </nav>
 
@@ -235,6 +231,13 @@ function App() {
           <ProtectedRoute>
             <Layout>
               <Users />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/settings" element={
+          <ProtectedRoute>
+            <Layout>
+              <Settings />
             </Layout>
           </ProtectedRoute>
         } />

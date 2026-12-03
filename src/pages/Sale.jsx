@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { getItems, getSales, saveSales, getCurrentStock, clearStockCache } from '../utils/storage'
+import { getItems, getSales, saveSales, getCurrentStock, clearStockCache, getSettingsSync } from '../utils/storage'
 import '../App.css'
 
 function Sale() {
@@ -241,6 +241,10 @@ function Sale() {
   const handlePrintSale = (sale) => {
     setOpenMenuId(null)
     const printWindow = window.open('', '_blank')
+    const brand = getSettingsSync()
+    const brandMetaLine = [brand.tagline, brand.address, brand.phone, brand.email]
+      .filter(Boolean)
+      .join(' | ')
     const printContent = `
       <!DOCTYPE html>
       <html>
@@ -249,36 +253,60 @@ function Sale() {
           <style>
             body {
               font-family: Arial, sans-serif;
-              padding: 20px;
+              padding: 16px;
               max-width: 800px;
               margin: 0 auto;
+              font-size: 13px;
+              color: #222;
             }
             .header {
               text-align: center;
               border-bottom: 2px solid #333;
-              padding-bottom: 20px;
-              margin-bottom: 20px;
+              padding-bottom: 8px;
+              margin-bottom: 12px;
+            }
+            .header h1 {
+              margin: 0;
+              font-size: 22px;
+              line-height: 1.2;
+            }
+            .brand-meta {
+              color: #555;
+              font-size: 12px;
+              margin: 3px 0 0;
+              line-height: 1.35;
+            }
+            .doc-line {
+              margin: 6px 0 0;
+              font-size: 14px;
+              font-weight: 700;
+              line-height: 1.3;
             }
             .invoice-info {
               display: flex;
               justify-content: space-between;
-              margin-bottom: 20px;
+              margin-bottom: 12px;
+              gap: 12px;
             }
             .info-section {
               flex: 1;
             }
             .info-section h3 {
-              margin-top: 0;
+              margin: 0 0 4px;
               color: #333;
+              font-size: 13px;
+            }
+            .info-section p {
+              margin: 2px 0;
             }
             table {
               width: 100%;
               border-collapse: collapse;
-              margin-bottom: 20px;
+              margin-bottom: 12px;
             }
             th, td {
               border: 1px solid #ddd;
-              padding: 12px;
+              padding: 8px 10px;
               text-align: left;
             }
             th {
@@ -290,8 +318,8 @@ function Sale() {
               background-color: #f9f9f9;
             }
             .narration {
-              margin-top: 20px;
-              padding: 10px;
+              margin-top: 12px;
+              padding: 8px 10px;
               background-color: #f9f9f9;
               border-radius: 5px;
             }
@@ -307,14 +335,15 @@ function Sale() {
         </head>
         <body>
           <div class="header">
-            <h1>Sale Invoice</h1>
-            <h2>${sale.invoiceNumber}</h2>
+            <h1>${brand.brandName}</h1>
+            ${brandMetaLine ? `<div class="brand-meta">${brandMetaLine}</div>` : ''}
+            <div class="doc-line">Sale Invoice · ${sale.invoiceNumber}</div>
           </div>
           <div class="invoice-info">
             <div class="info-section">
               <h3>Invoice Details</h3>
-              <p><strong>Date:</strong> ${new Date(sale.date).toLocaleDateString()}</p>
-              <p><strong>Customer:</strong> ${sale.customerName || 'N/A'}</p>
+              <p><strong>Date:</strong> ${new Date(sale.date).toLocaleDateString()} &nbsp;|&nbsp; <strong>Customer:</strong> ${sale.customerName || 'N/A'}</p>
+              ${sale.narration ? `<p><strong>Narration:</strong> ${sale.narration}</p>` : ''}
             </div>
           </div>
           <table>
@@ -343,11 +372,6 @@ function Sale() {
               </tr>
             </tfoot>
           </table>
-          ${sale.narration ? `
-            <div class="narration">
-              <strong>Narration:</strong> ${sale.narration}
-            </div>
-          ` : ''}
           <script>
             window.onload = function() {
               window.print();

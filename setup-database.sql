@@ -110,6 +110,17 @@ CREATE TABLE IF NOT EXISTS public.users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- App Settings (brand name, contact info)
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  brand_name TEXT NOT NULL DEFAULT 'POS System',
+  tagline TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- =====================================================
 -- INDEXES
 -- =====================================================
@@ -145,7 +156,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.stock_returns,
   public.sales,
   public.sale_returns,
-  public.users
+  public.users,
+  public.app_settings
 TO anon, authenticated, service_role;
 
 -- =====================================================
@@ -158,6 +170,7 @@ ALTER TABLE public.stock_purchases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stock_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sales ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sale_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
 -- Drop old permissive policies if re-running this script
 DROP POLICY IF EXISTS allow_all_users ON public.users;
@@ -166,6 +179,7 @@ DROP POLICY IF EXISTS allow_all_stock_purchases ON public.stock_purchases;
 DROP POLICY IF EXISTS allow_all_stock_returns ON public.stock_returns;
 DROP POLICY IF EXISTS allow_all_sales ON public.sales;
 DROP POLICY IF EXISTS allow_all_sale_returns ON public.sale_returns;
+DROP POLICY IF EXISTS allow_all_app_settings ON public.app_settings;
 
 -- Policies: allow anon + authenticated (custom app login uses anon key)
 CREATE POLICY allow_all_users ON public.users
@@ -203,6 +217,16 @@ CREATE POLICY allow_all_sale_returns ON public.sale_returns
   TO anon, authenticated
   USING (true)
   WITH CHECK (true);
+
+CREATE POLICY allow_all_app_settings ON public.app_settings
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+INSERT INTO public.app_settings (id, brand_name, tagline, address, phone, email, updated_at)
+VALUES ('default', 'POS System', '', '', '', '', NOW())
+ON CONFLICT (id) DO NOTHING;
 
 -- =====================================================
 -- DEFAULT ADMIN USER

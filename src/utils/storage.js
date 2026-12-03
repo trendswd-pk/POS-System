@@ -657,3 +657,119 @@ export const defaultPermissions = {
   closingStock: false,
   users: false,
 }
+
+// ==================== APP SETTINGS (brand etc.) ====================
+const SETTINGS_STORAGE_KEY = 'pos_app_settings'
+const SETTINGS_UPDATED_EVENT = 'pos-settings-updated'
+
+export const defaultSettings = {
+  brandName: 'POS System',
+  tagline: '',
+  address: '',
+  phone: '',
+  email: '',
+}
+
+const normalizeSettings = (raw = {}) => ({
+  brandName: (raw.brandName || raw.brand_name || defaultSettings.brandName).trim() || defaultSettings.brandName,
+  tagline: (raw.tagline || '').trim(),
+  address: (raw.address || '').trim(),
+  phone: (raw.phone || '').trim(),
+  email: (raw.email || '').trim(),
+})
+
+const cacheSettingsLocally = (settings) => {
+  const normalized = normalizeSettings(settings)
+  localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(normalized))
+  window.dispatchEvent(new CustomEvent(SETTINGS_UPDATED_EVENT, { detail: normalized }))
+  return normalized
+}
+
+export const getSettingsSync = () => {
+  try {
+    const cached = localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (cached) return normalizeSettings(JSON.parse(cached))
+  } catch (error) {
+    console.error('Error reading cached settings:', error)
+  }
+  return { ...defaultSettings }
+}
+
+export const getSettings = async () => {
+  const cached = getSettingsSync()
+
+  if (!isSupabaseConfigured()) {
+    return cached
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle()
+
+    if (error) {
+      console.error('Error fetching settings:', error)
+      return cached
+    }
+
+    if (!data) {
+      return cached
+    }
+
+    return cacheSettingsLocally({
+      brandName: data.brand_name,
+      tagline: data.tagline,
+      address: data.address,
+      phone: data.phone,
+      email: data.email,
+    })
+  } catch (error) {
+    console.error('Error in getSettings:', error)
+    return cached
+  }
+}
+
+export const saveSettings = async (settings) => {
+  const normalized = normalizeSettings(settings)
+  cacheSettingsLocally(normalized)
+
+  if (!isSupabaseConfigured()) {
+    return normalized
+  }
+
+  try {
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({
+        id: 'default',
+        brand_name: normalized.brandName,
+        tagline: normalized.tagline,
+        address: normalized.address,
+        phone: normalized.phone,
+        email: normalized.email,
+        updated_at: new Date().toISOString(),
+      })
+
+    if (error) {
+      console.error('Error saving settings:', error)
+      throw error
+    }
+
+    return normalized
+  } catch (error) {
+    console.error('Error in saveSettings:', error)
+    throw error
+  }
+}
+
+export const subscribeSettings = (callback) => {
+  const handler = (event) => callback(event.detail || getSettingsSync())
+  window.addEventListener(SETTINGS_UPDATED_EVENT, handler)
+  window.addEventListener('storage', handler)
+  return () => {
+    window.removeEventListener(SETTINGS_UPDATED_EVENT, handler)
+    window.removeEventListener('storage', handler)
+  }
+}
